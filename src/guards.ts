@@ -5,7 +5,8 @@ import type { Failure, Success } from "./types";
  * Type guard that checks whether `value` is a {@link Failure}.
  *
  * Structural check: a non-null object with an `error` property and
- * `ok === false`. On `true`, narrows `value` to {@link Failure}.
+ * `ok === false`. It does not validate the payload's runtime type, so an
+ * unknown input narrows to {@link Failure} with an `unknown` payload.
  *
  * @param value - Value to test.
  * @returns `true` if `value` is a {@link Failure}.
@@ -14,7 +15,7 @@ import type { Failure, Success } from "./types";
  *   console.error(result.error);
  * }
  */
-export function isFailure(value: unknown): value is Failure {
+export function isFailure(value: unknown): value is Failure<unknown> {
   return (
     typeof value === "object" &&
     value !== null &&

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import type { Result } from "@/types";
 
 import { failure, success } from "@/constructors";
 import { isFailure, isSuccess } from "@/guards";
@@ -57,6 +59,24 @@ describe("result guards", () => {
 
     it("should identify an object with a valid Failure shape", () => {
       expect(isFailure({ ok: false, error: new Error("failed") })).toBe(true);
+    });
+
+    it("should keep structurally detected failure payloads unknown", () => {
+      const value: unknown = { ok: false, error: "failed" };
+
+      expect(isFailure(value)).toBe(true);
+
+      if (isFailure(value)) {
+        expectTypeOf(value.error).toEqualTypeOf<unknown>();
+      }
+    });
+
+    it("should preserve a known non-Error failure payload type", () => {
+      const result: Result<number, string> = failure("failed");
+
+      if (isFailure(result)) {
+        expectTypeOf(result.error).toEqualTypeOf<string>();
+      }
     });
   });
 });
