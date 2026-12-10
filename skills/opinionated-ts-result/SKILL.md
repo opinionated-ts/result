@@ -1,241 +1,148 @@
 ---
 name: opinionated-ts-result
-description: "Use when implementing, reviewing, or explaining TypeScript code with `@opinionated-ts/result` to represent expected operation failures as typed values, adapt exception-based boundaries, propagate or translate failures, and handle failure unions exhaustively."
+description: Model expected operation failures as precise TypeScript values and compose them with `@opinionated-ts/result`.
+trigger: When designing, implementing, reviewing, or explaining TypeScript error handling with `@opinionated-ts/result`.
 ---
 
-# @opinionated-ts/result
+# Modeling operation outcomes with Result
 
-`@opinionated-ts/result` represents expected operation failures explicitly as typed `Result` values. It does not replace exceptions for unexpected defects or programming errors.
+Use `@opinionated-ts/result` to make expected operation failures explicit in function return types. Keep unexpected programming defects, broken invariants, and bugs as exceptions; a `Result` type does not describe exceptions thrown by a function.
 
-The API is:
+## Define the failure contract
 
-- `ok(value)` — success.
-- `error(error)` — failure.
-- `isSuccess(result)` — narrows to success.
-- `isFailure(result)` — narrows to failure.
-
-## Result shape
+A result is a discriminated union:
 
 ```ts
 import type { FailureValue } from "@opinionated-ts/result";
 
 type Success<T> = { ok: true; value: T };
-type Failure<E = Error> = { ok: false; error: E };
+type Failure<E> = { ok: false; error: E };
 type Result<T, E = Error> = [FailureValue<E>] extends [never] ? never : Success<T> | Failure<E>;
 ```
 
-`E` does not have to extend `Error`. It must be a concrete, non-nullish value type; strings, numbers, objects, and custom errors are all valid. The package enforces this with `FailureValue<E>`, which rejects `any`, `unknown`, `null`, `undefined`, and unions that may contain nullish values.
+A failure payload must be a concrete, non-nullish value. It may be an `Error`, string, number, object, or another concrete value; it does not have to extend `Error`. The package's `FailureValue<E>` type rejects `any`, `unknown`, `null`, `undefined`, and unions that may contain nullish values.
 
-Normally, let `ok()` and `error()` infer the concrete success and failure types:
+Do not expose a caught `unknown` value directly as an operation's failure contract. Translate it into the specific failure callers are expected to handle.
+
+## Create results with the public constructors
+
+Use `ok(value)` for success and `error(failure)` for failure:
 
 ```ts
-function validateUser(user: User) {
-  if (user.blocked) {
-    return error(new UserBlockedError());
-  }
+import { error, ok } from "@opinionated-ts/result";
 
-  return ok(user);
+class UserNotFoundError extends Error {
+  readonly code = "USER_NOT_FOUND";
 }
-```
 
-An explicit `Result<T, E>` return type is useful when it documents a deliberate public contract, stabilizes an API boundary, or expresses a relationship that inference cannot preserve. For conditional APIs, check inference first; use overloads when callers need distinct return types based on their arguments and an inferred implementation signature cannot express that relationship. Do not add annotations that only repeat what TypeScript already knows.
-
-## Expected failures and exceptions
-
-Use `Result` for expected operation failures that callers can handle. Unexpected programming defects, invariant violations, and bugs should remain exceptions; do not convert every possible defect into an ordinary failure.
-
-Use `error()` with a concrete failure value. It may be an `Error`, but it does not have to be:
-
-```ts
-return error(new UserNotFoundError());
-return error({ kind: "not-found", id } as const);
-```
-
-Do not expose a generic caught value as the operation's public contract:
-
-```ts
-return error(cause); // `cause` is unknown and is not a valid failure type.
-```
-
-Translate an external or generic cause into the specific failure callers should handle:
-
-```ts
-try {
-  const user = await database.findUser(id);
+function findUser(id: string) {
+  const user = users.get(id);
 
   if (!user) {
     return error(new UserNotFoundError());
   }
 
   return ok(user);
-} catch (cause) {
-  return error(new UserLoadFailedError("Could not load user.", { cause }));
 }
 ```
 
-Keep exception boundaries narrow. TypeScript does not track thrown exceptions, and a `Result<T, E>` return annotation only describes returned values.
+Let TypeScript infer the success and concrete failure types from the returned branches. Preserve those failure unions across layers instead of widening them to `Error`.
 
-## Adapting exception-based operations
+The constructors have distinct behavior:
 
-Use `tryResult()` or `tryResultAsync()` when an operation can throw or reject:
+- `ok(value)` normalizes its input. Plain values become successes, nested successes are recursively flattened, and a failure nested inside a success is returned as a failure.
+- `error(value)` wraps a concrete non-nullish failure value. When passed an existing failure, it returns that failure unchanged.
 
-```ts
-const result = await tryResultAsync(
-  () => database.findUser(id),
-  (cause) => new UserLoadFailedError("Could not load user.", { cause }),
-);
-```
+Use `normalizeResult(value)` when normalization is needed explicitly. Do not import or recommend the package's internal `success` or `failure` helpers; they are not part of its public API.
 
-`tryResult()` is synchronous and does not await returned promises. A promise returned by its factory becomes the value inside `Success`; a later rejection is not captured. Use `tryResultAsync()` when the factory returns a promise because it awaits the operation and adapts rejections.
+## Infer first; declare contracts intentionally
 
-The optional mapper receives the original caught value as `unknown`. Its return value is passed to `error()`, so an existing `Failure` is preserved. The mapper must return a concrete, non-nullish value; TypeScript checks this contract, but the helper does not validate untyped values or unsafe casts at runtime. If the mapper throws, that exception propagates. Without a mapper, non-nullish thrown/rejected values are preserved as failures; `null` and `undefined` cause `NullishFailureError` to be thrown or returned as a rejected promise.
+Prefer inference from `ok()` and `error()` when it accurately expresses the function's return contract.
 
-When both the caught value and the mapped value are `Error` instances, the helper copies the original error stack to the mapped error by default if the original stack exists. Pass `{ inheritStack: false }` as the third argument to disable this behavior.
+Use an explicit `Result<T, E>` return type when it documents a deliberate public contract, stabilizes an API boundary, or expresses a relationship inference cannot preserve. For conditional APIs, use overloads only when callers need different return types based on their arguments and the implementation's inferred type cannot express that relationship.
 
-## Consuming Results
+Keep failure types concrete. Do not annotate every function as `Result<T, Error>` when it can expose the actual failure classes or values.
 
-Use the exported guards rather than checking `result.ok` manually:
+## Narrow results safely
+
+Use `isSuccess()` and `isFailure()` to narrow result branches:
 
 ```ts
-const result = await operation();
+import { isFailure, isSuccess } from "@opinionated-ts/result";
+
+const result = findUser(userId);
 
 if (isSuccess(result)) {
-  return process(result.value);
+  return result.value;
 }
 
-return handleFailure(result.error);
+return handleUserFailure(result.error);
 ```
 
-Propagate failures unchanged when appropriate:
+The guards are structural checks. They require a non-null object, the matching payload property, and the corresponding `ok` discriminator. They do not validate the payload's runtime type or validate arbitrary external data.
 
-```ts
-const result = await operation();
+When `isFailure()` receives `unknown`, the narrowed `error` remains `unknown`. When it receives a typed `Result<T, E>`, the known `E` is preserved. Validate untrusted data separately before relying on its contents.
 
-if (isFailure(result)) {
-  return result;
-}
+Normalization and guards recognize results by shape. An ordinary domain object with `ok: true` and `value`, or `ok: false` and `error`, can be interpreted as a result. Avoid those shapes for domain objects that must remain ordinary data.
 
-return process(result.value);
-```
+## Propagate or translate failures intentionally
 
-## Structural guards and normalization
+When a layer does not change the meaning of a failure, return the existing failure unchanged. This preserves its identity and concrete type.
 
-`isSuccess()` and `isFailure()` identify results structurally from their discriminator and payload property. They do not validate the runtime type of the payload. When an arbitrary `unknown` value passes `isFailure()`, its `error` remains `unknown`; validate untrusted external data separately before relying on it.
+Translate a failure only when the current layer intentionally changes the contract exposed to its caller, such as hiding an internal detail or replacing a lower-level failure with a domain-level one. Preserve the original value as `cause` when that is appropriate. Do not reconstruct or wrap failures merely because they crossed a layer.
 
-`ok()` normalizes its input: plain values become successes, nested successes are recursively flattened, and a failure nested inside a success is returned as the failure. `normalizeResult()` provides the same normalization explicitly. Recognition is structural, so an ordinary domain object with `ok: true` and `value`, or `ok: false` and `error`, can be interpreted as a result. Choose a different domain-object shape when that collision is possible.
-
-## Propagation and translation
-
-Propagate a failure unchanged when the current layer does not change its meaning:
-
-```ts
-async function getUser(id: string) {
-  const result = await loadUser(id);
-
-  if (isFailure(result)) {
-    return result;
-  }
-
-  return validateUserAccess(result.value);
-}
-```
-
-Translate only when the current layer intentionally changes its meaning:
-
-```ts
-if (isFailure(result)) {
-  return error(
-    new ApplicationLoadError("Unable to load user.", {
-      cause: result.error,
-    }),
-  );
-}
-```
-
-Do not reconstruct or wrap failures without a semantic reason.
-
-## Exhaustive handling
-
-Keep the inferred error union precise until the boundary:
+At the boundary that owns the decision, handle the concrete failure union exhaustively:
 
 ```ts
 if (isFailure(result)) {
   switch (result.error.code) {
-    case "NOT_FOUND":
+    case "USER_NOT_FOUND":
       return handleNotFound(result.error);
 
-    case "BLOCKED":
+    case "USER_BLOCKED":
       return handleBlocked(result.error);
-
-    case "LOAD_FAILED":
-      return handleLoadFailed(result.error);
 
     default:
       result.error.code satisfies never;
-      return handleUnexpectedError(result.error);
   }
 }
 ```
 
-`satisfies never` is a compile-time exhaustiveness check: adding a new error to the union requires a corresponding case.
+Use literal error codes and `satisfies never` when the union supports exhaustive checking. Map the final result to the required external representation there, such as an HTTP response, CLI exit status, or UI state.
 
-The runtime fallback is separate protection for values that violate the TypeScript contract, such as untyped code, unsafe casts, malformed values, or incompatible implementations.
+## Adapt exception-based operations at narrow boundaries
 
-At an external boundary, map the final `Result` to the required representation:
+Use `tryResult()` for synchronous callbacks that may throw:
 
 ```ts
-const result = await getUser(userId);
-
-if (isSuccess(result)) {
-  return Response.json(result, { status: 200 });
-}
-
-logError(result.error);
-
-switch (result.error.code) {
-  case "NOT_FOUND":
-    return Response.json(result, { status: 404 });
-
-  case "BLOCKED":
-    return Response.json(result, { status: 403 });
-
-  case "LOAD_FAILED":
-    return Response.json(result, { status: 500 });
-
-  default:
-    result.error.code satisfies never;
-
-    return Response.json(
-      error(
-        new UnexpectedApplicationError({
-          cause: result.error,
-        }),
-      ),
-      { status: 500 },
-    );
-}
+const result = tryResult(
+  () => JSON.parse(input),
+  (cause) => new InvalidInputError("Invalid JSON", { cause }),
+);
 ```
 
-Expected failures stay inside `Result`; constructors infer concrete types; failures are propagated unchanged unless translation is required; final consumers handle the union exhaustively.
+Use `tryResultAsync()` for callbacks that return promises and may reject:
 
-## Flow
-
-```text
-operation
-   ↓
-inferred Result
-   ↓
-propagate / translate
-   ↓
-inferred Result
-   ↓
-boundary
-   ↓
-exhaustive handling
+```ts
+const result = await tryResultAsync(
+  () => fetchUser(userId),
+  (cause) => new UserLoadFailedError("Could not load the user", { cause }),
+);
 ```
 
-## Related & Optionally
+Both helpers normalize successful returned values. Their exception behavior differs:
 
-Optionally, see the [`@opinionated-ts/result`](https://github.com/opinionated-ts/result) repository for more in-depth guidance about the package, only if this skill does not answer your question or you need additional details.
+- `tryResult()` is synchronous and does not await a returned promise. A returned promise is the success value; a later rejection is not caught.
+- `tryResultAsync()` awaits the returned promise and converts its rejection using the same rules as a synchronous throw.
 
-For typed errors with exact, automatic type inference, optionally pair `@opinionated-ts/result` with `@opinionated-ts/error-factory` when available.
+Without a mapper, a thrown or rejected non-nullish value is preserved as a failure, even when it is not an `Error`. A thrown or rejected `null` or `undefined` cannot be a failure payload, so the helper throws or rejects with `NullishFailureError`, preserving the original value as `cause`.
+
+Provide a mapper when the caught value must become the specific failure promised by the operation. The mapper receives the original value as `unknown` and must return a concrete, non-nullish failure value. If it returns an existing failure, that failure is preserved. If the mapper throws, its exception propagates; it is not caught and converted again. The helper relies on TypeScript for the mapper contract and does not validate unsafe or untyped return values at runtime.
+
+When both the caught value and the mapped value are `Error` instances, the helper copies the original stack to the mapped error by default when the original stack exists. Pass `{ inheritStack: false }` as the third argument to disable this behavior.
+
+Keep these adapters around the smallest operation that genuinely has an exception-based contract. Do not wrap broad business logic merely to turn programming defects into ordinary failures.
+
+## Public API
+
+The package exports `ok`, `error`, `isSuccess`, `isFailure`, `normalizeResult`, `tryResult`, `tryResultAsync`, `NullishFailureError`, `NULLISH_FAILURE_ERROR_MESSAGE`, and the types `Success`, `Failure`, `FailureValue`, `Result`, `Normalize`, and `NormalizedResult`.
