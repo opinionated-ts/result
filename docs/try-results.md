@@ -2,6 +2,8 @@
 
 `tryResult()` and `tryResultAsync()` adapt exception-based operations to the package's `Result` contract. They normalize successful return values and convert caught or rejected values into failures. Use them at deliberate exception boundaries, not as a blanket wrapper around business logic that may contain programming defects.
 
+[Documentation index](./index.md)
+
 ## Synchronous and asynchronous operations
 
 `tryResult()` is synchronous. It does not await a returned promise: `tryResult(() => fetchUser(id))` produces a success containing that promise, and a later rejection is not captured by `tryResult()`. Use `tryResultAsync()` when the factory returns a promise; it awaits the promise and converts its rejection into a failure.
@@ -53,3 +55,10 @@ By default, when both the caught value and the mapped value are `Error` instance
 - Use `ok()` and `error()` when the operation already knows its outcome and concrete failure.
 - Use `tryResult()` or `tryResultAsync()` to adapt an operation that can throw or reject.
 - Provide a mapper when the caught value must be translated into the failure contract callers should handle.
+
+## Related guides
+
+**Other guides:**
+
+- [Error Flow](./error-flow.md) — understand when to propagate or translate failures across application layers.
+- [Getting Started](./getting-started.md) — learn the result shape, inference, and normalization.

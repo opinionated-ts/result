@@ -6,6 +6,8 @@ The key benefit is the contract visible to the caller: **TypeScript can infer th
 
 That means callers do not have to read the implementation to discover which expected failures they need to handle.
 
+[Documentation index](./index.md)
+
 ## Install
 
 Install with your preferred package manager:
@@ -154,18 +156,20 @@ class SettingsError extends Error {}
 type Theme = { mode: "light" | "dark" };
 type Locale = { language: string };
 
-declare const settings: Map<"theme" | "locale", Theme | Locale>;
+declare const settings: { theme?: Theme; locale?: Locale };
 
 function getSetting(key: "theme"): Result<Theme, SettingsError>;
 function getSetting(key: "locale"): Result<Locale, SettingsError>;
 function getSetting(key: "theme" | "locale"): Result<Theme | Locale, SettingsError> {
-  const setting = settings.get(key);
+  if (key === "theme") {
+    const setting = settings.theme;
 
-  if (setting === undefined) {
-    return error(new SettingsError());
+    return setting === undefined ? error(new SettingsError()) : ok(setting);
   }
 
-  return ok(setting);
+  const setting = settings.locale;
+
+  return setting === undefined ? error(new SettingsError()) : ok(setting);
 }
 ```
 
@@ -177,7 +181,12 @@ The overloads preserve the relationship between each argument and its return typ
 
 Recognition is structural: objects with `ok: true` and a `value` property, or `ok: false` and an `error` property, are treated as results. A domain value with the same shape can therefore be normalized as a result rather than wrapped as ordinary data. Use a different object shape when that collision is possible.
 
-## Related Guides
+## Related guides
+
+**Recommended next:**
 
 - [Error Flow](./error-flow.md) — compose results across functions without losing their concrete failure types.
+
+**Other guides:**
+
 - [Try Helpers](./try-results.md) — adapt throwing or rejecting operations and translate caught values into concrete failures.

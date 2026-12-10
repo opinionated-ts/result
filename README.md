@@ -7,7 +7,7 @@
 
 Make expected operation failures explicit with **typed `Result` values** instead of leaving them hidden in thrown exceptions.
 
-The important part is the contract it gives the caller: **TypeScript can infer what a function returns on success and which failure values it may produce.** Failure values can be concrete non-nullish values; they do not have to extend `Error`.
+The important part is the contract it gives the caller: **TypeScript can infer what a function returns on success and which failure values it may produce.** A failure can be any concrete, non-nullish value; it does not have to extend `Error`.
 
 > ❤️ If you find this project useful, consider giving the repo a star — it helps support the project.
 
@@ -111,6 +111,8 @@ This keeps the final error union precise all the way to the boundary where the a
 Use `Result` for expected operation failures that callers can handle. Keep unexpected programming defects as exceptions instead of converting every possible failure into a normal result. Use the try helpers deliberately at boundaries around APIs that throw or reject.
 
 ## Guides
+
+Browse the [documentation index](./docs/index.md) for the complete set of guides.
 
 - [Getting Started](./docs/getting-started.md) — learn the core contract, creation, consumption, propagation, and error translation.
 - [Error Flow](./docs/error-flow.md) — follow typed failures through application layers and handle the final error union exhaustively.

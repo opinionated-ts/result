@@ -17,6 +17,8 @@ The API is:
 ## Result shape
 
 ```ts
+import type { FailureValue } from "@opinionated-ts/result";
+
 type Success<T> = { ok: true; value: T };
 type Failure<E = Error> = { ok: false; error: E };
 type Result<T, E = Error> = [FailureValue<E>] extends [never] ? never : Success<T> | Failure<E>;
