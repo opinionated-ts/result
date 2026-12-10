@@ -1,6 +1,10 @@
 # Try Helpers
 
-`tryResult()` and `tryResultAsync()` adapt exception-based operations to the package's `Result` contract. They normalize successful return values and convert caught or rejected values into failures.
+`tryResult()` and `tryResultAsync()` adapt exception-based operations to the package's `Result` contract. They normalize successful return values and convert caught or rejected values into failures. Use them at deliberate exception boundaries, not as a blanket wrapper around business logic that may contain programming defects.
+
+## Synchronous and asynchronous operations
+
+`tryResult()` is synchronous. It does not await a returned promise: `tryResult(() => fetchUser(id))` produces a success containing that promise, and a later rejection is not captured by `tryResult()`. Use `tryResultAsync()` when the factory returns a promise; it awaits the promise and converts its rejection into a failure.
 
 ## Without a mapper
 

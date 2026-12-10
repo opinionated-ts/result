@@ -5,9 +5,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/opinionated-ts/result/check-and-release.yml?label=CI)](https://github.com/opinionated-ts/result/actions/workflows/check-and-release.yml)
 [![License](https://img.shields.io/github/license/opinionated-ts/result)](https://github.com/opinionated-ts/result/blob/main/LICENSE)
 
-Make operation outcomes explicit with **typed `Result` values** instead of hiding expected failures in thrown exceptions.
+Make expected operation failures explicit with **typed `Result` values** instead of leaving them hidden in thrown exceptions.
 
-The important part is not the `Result` shape. It is the contract it gives the caller: **TypeScript can infer exactly what a function can return, including its possible failures.**
+The important part is the contract it gives the caller: **TypeScript can infer what a function returns on success and which failure values it may produce.** Failure values can be concrete non-nullish values; they do not have to extend `Error`.
 
 > ❤️ If you find this project useful, consider giving the repo a star — it helps support the project.
 
@@ -59,9 +59,9 @@ In editors like **VS Code**, a **mouse hover** over `result` can show that it co
 
 The caller does not need to inspect the implementation to discover what can go wrong.
 
-### No Manual Result Annotations
+### Inference First, Explicit Types When Useful
 
-The contract comes directly from the values returned by `ok()` and `error()`:
+The common path is to let TypeScript infer the contract from the values returned by `ok()` and `error()`:
 
 ```ts
 function getUser(id: string) {
@@ -69,7 +69,7 @@ function getUser(id: string) {
 }
 ```
 
-As the function changes, its inferred contract changes with it.
+As the function changes, its inferred contract changes with it. An explicit `Result<T, E>` return type is still useful when you want to publish a deliberate function contract, keep a boundary stable, or describe a conditional API. Use overloads when callers need distinct return types based on their arguments and inference alone cannot preserve that relationship. The guides explain how to choose.
 
 ### Let TypeScript Surface What Changed
 
@@ -105,6 +105,10 @@ A typed failure can move through application layers without losing its concrete 
 A layer can keep an existing failure when it is still the right contract, or intentionally replace it when the abstraction exposed to the caller changes.
 
 This keeps the final error union precise all the way to the boundary where the application decides how to represent it.
+
+## Error Policy
+
+Use `Result` for expected operation failures that callers can handle. Keep unexpected programming defects as exceptions instead of converting every possible failure into a normal result. Use the try helpers deliberately at boundaries around APIs that throw or reject.
 
 ## Guides
 

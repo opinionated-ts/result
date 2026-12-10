@@ -1,11 +1,11 @@
 ---
 name: opinionated-ts-result
-description: "Use when implementing, reviewing, or explaining TypeScript code with `@opinionated-ts/result` for handling errors as typed values instead of throwing, including `ok`, `error`, `isSuccess`, `isFailure`, failure propagation, and exhaustive error handling."
+description: "Use when implementing, reviewing, or explaining TypeScript code with `@opinionated-ts/result` to represent expected operation failures as typed values, adapt exception-based boundaries, propagate or translate failures, and handle failure unions exhaustively."
 ---
 
 # @opinionated-ts/result
 
-`@opinionated-ts/result` represents expected operation outcomes explicitly as typed `Result` values.
+`@opinionated-ts/result` represents expected operation failures explicitly as typed `Result` values. It does not replace exceptions for unexpected defects or programming errors.
 
 The API is:
 
@@ -17,10 +17,14 @@ The API is:
 ## Result shape
 
 ```ts
-type Result<T, E extends Error = Error> = { ok: true; value: T } | { ok: false; error: E };
+type Success<T> = { ok: true; value: T };
+type Failure<E = Error> = { ok: false; error: E };
+type Result<T, E = Error> = [FailureValue<E>] extends [never] ? never : Success<T> | Failure<E>;
 ```
 
-Normally, let `ok()` and `error()` infer the concrete success and failure types.
+`E` does not have to extend `Error`. It must be a concrete, non-nullish value type; strings, numbers, objects, and custom errors are all valid. The package enforces this with `FailureValue<E>`, which rejects `any`, `unknown`, `null`, `undefined`, and unions that may contain nullish values.
+
+Normally, let `ok()` and `error()` infer the concrete success and failure types:
 
 ```ts
 function validateUser(user: User) {
@@ -32,23 +36,26 @@ function validateUser(user: User) {
 }
 ```
 
-Do not explicitly annotate the return type as `Result<...>`.
+An explicit `Result<T, E>` return type is useful when it documents a deliberate public contract, stabilizes an API boundary, or expresses a relationship that inference cannot preserve. For conditional APIs, check inference first; use overloads when callers need distinct return types based on their arguments and an inferred implementation signature cannot express that relationship. Do not add annotations that only repeat what TypeScript already knows.
 
-## Typed errors
+## Expected failures and exceptions
 
-Use `error()` with a concrete, intentionally typed `Error`:
+Use `Result` for expected operation failures that callers can handle. Unexpected programming defects, invariant violations, and bugs should remain exceptions; do not convert every possible defect into an ordinary failure.
+
+Use `error()` with a concrete failure value. It may be an `Error`, but it does not have to be:
 
 ```ts
 return error(new UserNotFoundError());
+return error({ kind: "not-found", id } as const);
 ```
 
-Do not expose generic causes directly:
+Do not expose a generic caught value as the operation's public contract:
 
 ```ts
-return error(cause);
+return error(cause); // `cause` is unknown and is not a valid failure type.
 ```
 
-Translate external or generic causes into the specific failure of the current operation:
+Translate an external or generic cause into the specific failure callers should handle:
 
 ```ts
 try {
@@ -64,7 +71,7 @@ try {
 }
 ```
 
-Keep the concrete error union visible through inference.
+Keep exception boundaries narrow. TypeScript does not track thrown exceptions, and a `Result<T, E>` return annotation only describes returned values.
 
 ## Adapting exception-based operations
 
@@ -77,9 +84,11 @@ const result = await tryResultAsync(
 );
 ```
 
-The optional mapper receives the original caught value as `unknown`. Its return value is passed to `error()`, so an existing `Failure` is preserved. If the mapper throws, its exception propagates. Without a mapper, non-nullish thrown/rejected values are preserved as failures; `null` and `undefined` cause `NullishFailureError` to be thrown.
+`tryResult()` is synchronous and does not await returned promises. A promise returned by its factory becomes the value inside `Success`; a later rejection is not captured. Use `tryResultAsync()` when the factory returns a promise because it awaits the operation and adapts rejections.
 
-When both the caught value and the mapped value are `Error` instances, the helper copies the original error stack to the mapped error by default if the original stack exists. Pass `{ inheritStack: false }` as the third argument to disable this behavior. The mapper must return a concrete, non-nullish failure value; TypeScript checks this contract, but the helper does not validate values supplied through untyped code or unsafe casts.
+The optional mapper receives the original caught value as `unknown`. Its return value is passed to `error()`, so an existing `Failure` is preserved. The mapper must return a concrete, non-nullish value; TypeScript checks this contract, but the helper does not validate untyped values or unsafe casts at runtime. If the mapper throws, that exception propagates. Without a mapper, non-nullish thrown/rejected values are preserved as failures; `null` and `undefined` cause `NullishFailureError` to be thrown or returned as a rejected promise.
+
+When both the caught value and the mapped value are `Error` instances, the helper copies the original error stack to the mapped error by default if the original stack exists. Pass `{ inheritStack: false }` as the third argument to disable this behavior.
 
 ## Consuming Results
 
@@ -106,6 +115,12 @@ if (isFailure(result)) {
 
 return process(result.value);
 ```
+
+## Structural guards and normalization
+
+`isSuccess()` and `isFailure()` identify results structurally from their discriminator and payload property. They do not validate the runtime type of the payload. When an arbitrary `unknown` value passes `isFailure()`, its `error` remains `unknown`; validate untrusted external data separately before relying on it.
+
+`ok()` normalizes its input: plain values become successes, nested successes are recursively flattened, and a failure nested inside a success is returned as the failure. `normalizeResult()` provides the same normalization explicitly. Recognition is structural, so an ordinary domain object with `ok: true` and `value`, or `ok: false` and `error`, can be interpreted as a result. Choose a different domain-object shape when that collision is possible.
 
 ## Propagation and translation
 
