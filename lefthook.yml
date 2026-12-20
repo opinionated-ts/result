@@ -2,3 +2,7 @@
 # npm/pnpm/yarn, verify the resolved path to `@opinionated-ts/config` still matches.
 extends:
   - ./node_modules/@opinionated-ts/config/lefthook.yml
+pre-push:
+  commands:
+    run-audit:
+      run: bun run audit
