@@ -72,7 +72,7 @@ export function failure<E>(error_: E & FailureValue<E>): Failure<E> {
  */
 export function error<E extends NonNullish>(cause: Failure<E>): Failure<E>;
 export function error<E>(cause: E & FailureValue<E>): Failure<E>;
-export function error(cause: NonNullish | Failure<NonNullish>): Failure<NonNullish> {
+export function error(cause: NonNullish | Failure<NonNullish>): Failure<unknown> {
   if (isFailure(cause)) {
     return cause;
   }

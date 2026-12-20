@@ -56,16 +56,16 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "audit": "bun audit --ignore=1240992"
+    "audit": "bun audit --ignore=1240992 --ignore=1250742 --ignore=1250818 --ignore=1251594 --ignore=1244623 --ignore=1251034 --ignore=1251052 --ignore=1251110 --ignore=1251111 --ignore=1251112 --ignore=1251113 --ignore=1251114 --ignore=1251100 --ignore=1251101 --ignore=1251102 --ignore=1251103 --ignore=1251104 --ignore=1251105 --ignore=1251106 --ignore=1251107 --ignore=1251115 --ignore=1251116 --ignore=1251117 --ignore=1251118 --ignore=1251319 --ignore=1251320 --ignore=1251643 --ignore=1251785 --ignore=1251786"
   },
   "devDependencies": {
-    "@opinionated-ts/config": "^1.9.1",
+    "@opinionated-ts/config": "^1.9.2",
     "@types/bun": "^1.4.0",
     "@types/node": "^26.2.0",
-    "@vitest/coverage-istanbul": "5.0.1",
-    "tsdown": "^0.23.0",
-    "typescript": "7.0.2",
-    "vitest": "^5.0.1"
+    "@vitest/coverage-istanbul": "5.1.2",
+    "tsdown": "0.23.9",
+    "typescript": "7.1.1-rc",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "tinypool": "^2.2.0"

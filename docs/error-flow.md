@@ -2,6 +2,10 @@
 
 `Result` keeps concrete failures visible as operations move through application layers.
 
+[Documentation index](./index.md)
+
+Use it for expected failures that belong to an operation's contract. Unexpected defects, invariant violations, and programming bugs should remain exceptions rather than being translated into ordinary failures indiscriminately. TypeScript does not track thrown exceptions, so a `Result<T, E>` signature only describes the values a function returns.
+
 ## Propagate failures
 
 When a layer does not change the meaning of a failure, return the existing result unchanged:
@@ -56,7 +60,7 @@ failure must be intentionally replaced → translate
 
 ## Preserve concrete failures
 
-Keep the concrete error union visible to callers instead of widening it to `Error`:
+Keep the concrete failure union visible to callers instead of widening it to `Error`:
 
 ```ts
 // Bad Example
@@ -125,7 +129,13 @@ return Response.json(result, {
 
 The same result can instead become a CLI exit code, UI state, message, or another external representation without changing the operation's failure contract.
 
-## Related Guides
+## Related guides
+
+**Recommended next:**
 
 - [Try Helpers](./try-results.md) — adapt exception-based operations to `Result` and optionally translate caught values.
+
+**Other guides:**
+
+- [Getting Started](./getting-started.md) — learn the result shape, constructors, inference, and normalization.
 - [Install the `opinionated-ts-result` skill](https://github.com/opinionated-ts/result/tree/main/skills) — add package-specific guidance to your coding agent.

@@ -1,6 +1,6 @@
 # Install the `opinionated-ts-result` Skill from `@opinionated-ts/result`
 
-This skill teaches your AI coding agents how to use [`@opinionated-ts/result`](https://github.com/opinionated-ts/result) consistently and take advantage of its type-safe error factories.
+This skill teaches your AI coding agents how to use [`@opinionated-ts/result`](https://github.com/opinionated-ts/result) consistently for typed, explicit error handling.
 
 Install the `opinionated-ts-result` skill with [Vercel's Skills CLI](https://github.com/vercel-labs/skills).
 
@@ -9,9 +9,9 @@ Install the skill by choosing the command for your preferred package manager:
 <!-- cspell:ignore bunx -->
 
 ```bash
-npx skills add opinionated-ts/result
+bunx skills add opinionated-ts/result
 
-# bunx skills add opinionated-ts/result
+# npx skills add opinionated-ts/result
 # pnpm dlx skills add opinionated-ts/result
 # yarn dlx skills add opinionated-ts/result
 ```
